@@ -1,0 +1,6 @@
+{
+  "name": "Zestwell — Citrus Season",
+  "description": "Interactive 3D curved gallery passage and modular CMS-driven art print shop featuring archival gouache editions.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
