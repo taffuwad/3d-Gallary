@@ -894,6 +894,51 @@ a {
   transform: translateX(0);
 }
 
+.zw-drawer.is-checkout {
+  box-sizing: border-box;
+  width: min(max(387px, 31vw), 500px);
+}
+
+.zw-drawer-header,
+.zw-drawer-footer {
+  flex: 0 0 auto;
+}
+
+.zw-drawer-content {
+  min-height: 0;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.zw-checkout-form,
+.zw-checkout-fields {
+  width: 100%;
+  min-width: 0;
+}
+
+.zw-checkout-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.zw-checkout-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  font-size: 14px;
+}
+
+.zw-checkout-city-postal {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.zw-checkout-city-postal > label {
+  min-width: 0;
+}
+
 .zw-bag-item-rise {
   animation: zwBagRowIn 0.28s ease var(--bag-delay, 0ms) backwards;
 }
@@ -1135,10 +1180,43 @@ a {
     width: min(88vw, 380px);
     padding: 22px 20px;
   }
+
+  .zw-drawer.is-checkout {
+    box-sizing: border-box;
+    width: min(100vw, 420px);
+    padding:
+      max(16px, env(safe-area-inset-top))
+      max(16px, env(safe-area-inset-right))
+      max(16px, env(safe-area-inset-bottom))
+      max(16px, env(safe-area-inset-left));
+  }
+
+  .zw-checkout-input {
+    font-size: 16px;
+  }
+}
+
+@media (max-width: 360px) {
+  .zw-checkout-city-postal {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (min-width: 820px) and (max-width: 1100px) and (orientation: landscape) {
+  .zw-drawer.is-checkout {
+    box-sizing: border-box;
+    width: min(90vw, 460px);
+    padding: 24px;
+  }
 }
 
 /* Landscape phones */
 @media (orientation: landscape) and (max-height: 500px) {
+  .zw-drawer.is-checkout {
+    padding-top: max(12px, env(safe-area-inset-top));
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+  }
+
   .zw-hint {
     display: none;
   }

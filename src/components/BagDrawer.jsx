@@ -91,11 +91,14 @@ export function BagDrawer() {
       />
 
       <aside
-        className={`zw-drawer ${bagOpen ? 'is-open' : ''}`}
+        className={`zw-drawer ${bagOpen ? 'is-open' : ''} ${
+          step === 'checkout' ? 'is-checkout' : ''
+        }`}
         aria-label="Shopping bag"
         aria-hidden={!bagOpen}
       >
         <div
+          className="zw-drawer-header"
           style={{
             display: 'flex',
             alignItems: 'center',
@@ -135,7 +138,10 @@ export function BagDrawer() {
           </button>
         </div>
 
-        <div style={{ flex: 1, overflowY: 'auto', padding: '16px 0' }}>
+        <div
+          className="zw-drawer-content"
+          style={{ flex: 1, overflowY: 'auto', padding: '16px 0' }}
+        >
           {step === 'confirmed' ? (
             <div style={{ paddingTop: '24px' }}>
               <div
@@ -198,7 +204,11 @@ export function BagDrawer() {
               </button>
             </div>
           ) : step === 'checkout' ? (
-            <form id="zw-checkout-form" onSubmit={handlePlaceOrder}>
+            <form
+              id="zw-checkout-form"
+              className="zw-checkout-form"
+              onSubmit={handlePlaceOrder}
+            >
               <button
                 type="button"
                 onClick={() => setStep('bag')}
@@ -215,12 +225,13 @@ export function BagDrawer() {
                 ← Back to bag
               </button>
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <div className="zw-checkout-fields">
                 <label style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                   <span style={{ fontFamily: 'var(--font-mono)', fontSize: '10px', textTransform: 'uppercase' }}>
                     Full Name
                   </span>
                   <input
+                    className="zw-checkout-input"
                     type="text"
                     required
                     value={form.name}
@@ -231,7 +242,6 @@ export function BagDrawer() {
                       border: '1px solid var(--ink-35)',
                       padding: '10px 12px',
                       fontFamily: 'var(--font-serif)',
-                      fontSize: '14px',
                     }}
                   />
                 </label>
@@ -241,6 +251,7 @@ export function BagDrawer() {
                     Email
                   </span>
                   <input
+                    className="zw-checkout-input"
                     type="email"
                     required
                     value={form.email}
@@ -251,7 +262,6 @@ export function BagDrawer() {
                       border: '1px solid var(--ink-35)',
                       padding: '10px 12px',
                       fontFamily: 'var(--font-serif)',
-                      fontSize: '14px',
                     }}
                   />
                 </label>
@@ -261,6 +271,7 @@ export function BagDrawer() {
                     Shipping Address
                   </span>
                   <input
+                    className="zw-checkout-input"
                     type="text"
                     required
                     value={form.address}
@@ -271,17 +282,17 @@ export function BagDrawer() {
                       border: '1px solid var(--ink-35)',
                       padding: '10px 12px',
                       fontFamily: 'var(--font-serif)',
-                      fontSize: '14px',
                     }}
                   />
                 </label>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                <div className="zw-checkout-city-postal">
                   <label style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                     <span style={{ fontFamily: 'var(--font-mono)', fontSize: '10px', textTransform: 'uppercase' }}>
                       City
                     </span>
                     <input
+                      className="zw-checkout-input"
                       type="text"
                       value={form.city}
                       onChange={(e) => setForm({ ...form, city: e.target.value })}
@@ -291,7 +302,6 @@ export function BagDrawer() {
                         border: '1px solid var(--ink-35)',
                         padding: '10px 12px',
                         fontFamily: 'var(--font-serif)',
-                        fontSize: '14px',
                       }}
                     />
                   </label>
@@ -300,6 +310,7 @@ export function BagDrawer() {
                       Postal Code
                     </span>
                     <input
+                      className="zw-checkout-input"
                       type="text"
                       value={form.postal}
                       onChange={(e) => setForm({ ...form, postal: e.target.value })}
@@ -309,7 +320,6 @@ export function BagDrawer() {
                         border: '1px solid var(--ink-35)',
                         padding: '10px 12px',
                         fontFamily: 'var(--font-serif)',
-                        fontSize: '14px',
                       }}
                     />
                   </label>
@@ -484,6 +494,7 @@ export function BagDrawer() {
         </div>
 
         <div
+          className="zw-drawer-footer"
           style={{
             borderTop: '1px solid var(--ink-35)',
             paddingTop: '16px',
