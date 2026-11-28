@@ -13,6 +13,12 @@ import {
 } from 'lucide-react';
 import { useCms } from '../context/CmsContext.jsx';
 import { useStore } from '../context/StoreContext.jsx';
+import {
+  claimAdmin,
+  isAdminClaimed,
+  login as loginAdmin,
+  resetDemo,
+} from '../auth/demoAuth.js';
 import { SHEET_URL } from '../utils/artworkCrop.js';
 import { ArtworkMedia } from './ArtworkMedia.jsx';
 
@@ -50,11 +56,7 @@ export function CmsEditorDrawer() {
     openPrint,
   } = useStore();
 
-  const [authStatus, setAuthStatus] = useState({
-    loading: true,
-    configured: false,
-    claimed: false,
-  });
+  const [authStatus, setAuthStatus] = useState({ loading: true, claimed: false });
   const [authForm, setAuthForm] = useState({ email: '', password: '' });
   const [showPassword, setShowPassword] = useState(false);
   const [authError, setAuthError] = useState('');
@@ -112,78 +114,52 @@ export function CmsEditorDrawer() {
 
   useEffect(() => {
     if (!cmsOpen) return;
-    let active = true;
     setAuthError('');
-
-    const checkAuth = async () => {
-      try {
-        const statusRes = await fetch('/api/admin/status');
-        const statusData = statusRes.ok
-          ? await statusRes.json()
-          : { configured: false, claimed: false };
-
-        if (adminSession?.token) {
-          const verifyRes = await fetch('/api/admin/verify', {
-            headers: {
-              Authorization: `Bearer ${adminSession.token}`,
-            },
-          });
-          if (!verifyRes.ok && active) {
-            setAdminSession(null);
-          }
-        }
-
-        if (active) {
-          setAuthStatus({
-            loading: false,
-            configured: Boolean(statusData.configured),
-            claimed: Boolean(statusData.claimed),
-          });
-        }
-      } catch {
-        if (active) {
-          setAuthStatus({ loading: false, configured: false, claimed: false });
-        }
-      }
-    };
-
-    checkAuth();
-    return () => {
-      active = false;
-    };
-  }, [cmsOpen, adminSession?.token, setAdminSession]);
+    setAuthStatus({ loading: false, claimed: isAdminClaimed() });
+  }, [cmsOpen]);
 
   if (!cmsOpen) return null;
 
-  const needsSetup = !authStatus.configured && !authStatus.claimed;
+  const needsSetup = !authStatus.claimed;
 
-  const handleAuthSubmit = async (e) => {
+  const handleAuthSubmit = (e) => {
     e.preventDefault();
     setAuthError('');
     setAuthBusy(true);
     try {
-      const endpoint = needsSetup ? '/api/admin/setup' : '/api/admin/login';
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          email: authForm.email.trim(),
-          password: authForm.password,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setAuthError(data.error || 'Authentication failed.');
-        setAuthBusy(false);
-        return;
+      if (needsSetup) {
+        setAdminSession(claimAdmin(authForm.email, authForm.password));
+        setAuthStatus({ loading: false, claimed: true });
+      } else {
+        const result = loginAdmin(authForm.email, authForm.password);
+        if (result.status === 'setup-required') {
+          setAdminSession(null);
+          setAuthStatus({ loading: false, claimed: false });
+          return;
+        }
+        if (result.status === 'invalid-credentials') {
+          setAuthError('Invalid admin ID or password.');
+          return;
+        }
+        setAdminSession(result.session);
       }
-      setAdminSession({ token: data.token, email: data.email });
       setAuthForm({ email: '', password: '' });
-      setAuthStatus((prev) => ({ ...prev, claimed: true }));
-    } catch {
-      setAuthError('Unable to reach authentication server.');
+    } catch (error) {
+      setAuthError(error.message);
     } finally {
       setAuthBusy(false);
+    }
+  };
+
+  const handleResetDemo = () => {
+    setAuthError('');
+    try {
+      resetDemo();
+      setAdminSession(null);
+      setAuthStatus({ loading: false, claimed: false });
+      setAuthForm({ email: '', password: '' });
+    } catch (error) {
+      setAuthError(error.message);
     }
   };
 
@@ -600,6 +576,21 @@ export function CmsEditorDrawer() {
                       ? 'SET ADMIN CREDENTIALS →'
                       : 'ENTER ADMIN PANEL →'}
                 </button>
+                {!needsSetup && (
+                  <button
+                    type="button"
+                    onClick={handleResetDemo}
+                    style={{
+                      alignSelf: 'center',
+                      color: 'var(--ink-60)',
+                      fontFamily: 'var(--font-mono)',
+                      fontSize: '10px',
+                      textDecoration: 'underline',
+                    }}
+                  >
+                    Reset demo
+                  </button>
+                )}
               </form>
             )}
           </div>

@@ -8,6 +8,7 @@ import {
   useState,
 } from 'react';
 import { useCms } from './CmsContext.jsx';
+import { getSession, isLoggedIn, logout } from '../auth/demoAuth.js';
 
 const BAG_STORAGE_KEY = 'zestwell_bag_v1';
 const SAVED_STORAGE_KEY = 'zestwell_saved_v1';
@@ -49,8 +50,10 @@ export function StoreProvider({ children }) {
   });
 
   const [bagOpen, setBagOpen] = useState(false);
-  const [cmsOpen, setCmsOpen] = useState(false);
-  const [adminSession, setAdminSession] = useState(null); // { token, email } in memory only
+  const [cmsOpen, setCmsOpen] = useState(() => isLoggedIn());
+  const [adminSession, setAdminSession] = useState(() =>
+    isLoggedIn() ? getSession() : null,
+  );
   const [searchOpen, setSearchOpen] = useState(false);
   const [savedOpen, setSavedOpen] = useState(false);
   const [viewInRoomPrint, setViewInRoomPrint] = useState(null);
@@ -269,21 +272,10 @@ export function StoreProvider({ children }) {
     setOrders(parsed);
   }, []);
 
-  const logoutAdmin = useCallback(async () => {
-    const token = adminSession?.token;
+  const logoutAdmin = useCallback(() => {
+    logout();
     setAdminSession(null);
-    if (!token) return;
-    try {
-      await fetch('/api/admin/logout', {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      });
-    } catch {
-      // Ignore network errors on logout
-    }
-  }, [adminSession]);
+  }, []);
 
   const bagCount = useMemo(
     () => bag.reduce((sum, item) => sum + item.quantity, 0),
