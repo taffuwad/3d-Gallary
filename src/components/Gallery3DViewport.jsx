@@ -426,68 +426,102 @@ export function Gallery3DViewport({ introReady, onSceneReady }) {
     textureLoader.setCrossOrigin('anonymous');
     const baseTextures = new Map();
     const clonedSheetTextures = new Map();
+    const pendingTextureLoads = new Map();
     let sheetLoadedDispatched = false;
+    let disposed = false;
+
+    const configureLoadedTexture = (texture) => {
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.wrapS = THREE.ClampToEdgeWrapping;
+      texture.wrapT = THREE.ClampToEdgeWrapping;
+      texture.minFilter = THREE.LinearMipmapLinearFilter;
+      texture.magFilter = THREE.LinearFilter;
+      texture.anisotropy = maxAnisotropy;
+    };
+
+    const getLoadedTexture = (url) => {
+      if (baseTextures.has(url)) {
+        return Promise.resolve(baseTextures.get(url));
+      }
+      if (pendingTextureLoads.has(url)) {
+        return pendingTextureLoads.get(url);
+      }
+
+      const loadPromise = new Promise((resolve) => {
+        textureLoader.load(
+          url,
+          (texture) => {
+            if (disposed) {
+              texture.dispose();
+              resolve(null);
+              return;
+            }
+            const image = texture.image;
+            const width =
+              image?.naturalWidth || image?.videoWidth || image?.width || 0;
+            const height =
+              image?.naturalHeight || image?.videoHeight || image?.height || 0;
+            if (!width || !height) {
+              texture.dispose();
+              console.error(
+                `[Gallery3DViewport] Texture loaded without image data: ${url}`,
+              );
+              resolve(null);
+              return;
+            }
+
+            configureLoadedTexture(texture);
+            baseTextures.set(url, texture);
+            resolve(texture);
+          },
+          undefined,
+          (error) => {
+            console.error(
+              `[Gallery3DViewport] Failed to load texture: ${url}`,
+              error,
+            );
+            resolve(null);
+          },
+        );
+      });
+
+      pendingTextureLoads.set(url, loadPromise);
+      loadPromise.then(() => {
+        if (pendingTextureLoads.get(url) === loadPromise) {
+          pendingTextureLoads.delete(url);
+        }
+      });
+      return loadPromise;
+    };
 
     const getSheetSubTexture = (sheetUrl, cropIndex) => {
       const key = `${sheetUrl}__${cropIndex}`;
-      if (clonedSheetTextures.has(key)) return clonedSheetTextures.get(key);
-
-      let base = baseTextures.get(sheetUrl);
-      if (!base) {
-        base = textureLoader.load(
-          sheetUrl,
-          () => {
-            if (!sheetLoadedDispatched) {
-              sheetLoadedDispatched = true;
-              onSceneReady?.();
-            }
-          },
-          undefined,
-          () => {
-            if (!sheetLoadedDispatched) {
-              sheetLoadedDispatched = true;
-              onSceneReady?.();
-            }
-          },
-        );
-        base.colorSpace = THREE.SRGBColorSpace;
-        base.anisotropy = maxAnisotropy;
-        baseTextures.set(sheetUrl, base);
+      if (clonedSheetTextures.has(key)) {
+        return Promise.resolve(clonedSheetTextures.get(key));
       }
 
-      const sub = base.clone();
-      sub.image = base.image;
-      const t = getWebGLCropTransform(cropIndex);
-      sub.repeat.set(t.repeatX, t.repeatY);
-      sub.offset.set(t.offsetX, t.offsetY);
-      sub.colorSpace = THREE.SRGBColorSpace;
-      sub.anisotropy = maxAnisotropy;
-      sub.needsUpdate = true;
+      return getLoadedTexture(sheetUrl).then((base) => {
+        if (!sheetLoadedDispatched) {
+          sheetLoadedDispatched = true;
+          onSceneReady?.();
+        }
+        if (!base || disposed) return null;
+        if (clonedSheetTextures.has(key)) {
+          return clonedSheetTextures.get(key);
+        }
 
-      // Also sync once base image finishes loading
-      const origImage = base.image;
-      if (!origImage) {
-        const checkInterval = window.setInterval(() => {
-          if (base.image) {
-            sub.image = base.image;
-            sub.needsUpdate = true;
-            window.clearInterval(checkInterval);
-          }
-        }, 60);
-      }
-
-      clonedSheetTextures.set(key, sub);
-      return sub;
+        const sub = base.clone();
+        const t = getWebGLCropTransform(cropIndex);
+        sub.repeat.set(t.repeatX, t.repeatY);
+        sub.offset.set(t.offsetX, t.offsetY);
+        configureLoadedTexture(sub);
+        sub.needsUpdate = true;
+        clonedSheetTextures.set(key, sub);
+        return sub;
+      });
     };
 
-    const getUrlTexture = (src) => {
-      if (baseTextures.has(src)) return baseTextures.get(src);
-      const tex = textureLoader.load(src);
-      tex.colorSpace = THREE.SRGBColorSpace;
-      tex.anisotropy = maxAnisotropy;
-      baseTextures.set(src, tex);
-      return tex;
-    };
+    const getUrlTexture = (src) => getLoadedTexture(src);
 
     const syncCatalogToSlots = (prints) => {
       if (!prints || prints.length === 0) return;
@@ -512,14 +546,20 @@ export function Gallery3DViewport({ introReady, onSceneReady }) {
 
         if (slot.mediaKey !== mediaKey) {
           slot.mediaKey = mediaKey;
-          slot.printMat.map =
+          slot.printMat.map = null;
+          slot.printMat.needsUpdate = true;
+          const texturePromise =
             media.type === 'url' && media.src
               ? getUrlTexture(media.src)
               : getSheetSubTexture(
                   media.sheetUrl || SHEET_URL,
                   media.cropIndex ?? 0,
                 );
-          slot.printMat.needsUpdate = true;
+          texturePromise.then((texture) => {
+            if (!texture || disposed || slot.mediaKey !== mediaKey) return;
+            slot.printMat.map = texture;
+            slot.printMat.needsUpdate = true;
+          });
         }
 
         drawLabelCanvas(slot.labelCanvas, print);
@@ -828,7 +868,6 @@ export function Gallery3DViewport({ introReady, onSceneReady }) {
 
     // Animation loop
     let frameId = 0;
-    let disposed = false;
     let lastTime = performance.now();
 
     function afterDraw(cb) {
